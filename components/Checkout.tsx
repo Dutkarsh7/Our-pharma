@@ -1,7 +1,5 @@
 
 import React, { useState } from 'react';
-import { loadCashfreeScript, CASHFREE_APP_ID } from '../services/cashfree';
-import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CartItem } from '../types';
 import type { Theme } from '../types';
@@ -57,7 +55,7 @@ const Checkout: React.FC<CheckoutProps> = ({ cart, theme, onUpdateQuantity, onRe
   const [showSuccess, setShowSuccess] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [address, setAddress] = useState({ name: '', phone: '', line: '', pincode: '' });
-  const [selectedMethod, setSelectedMethod] = useState('Instant UPI Transfer');
+  const [selectedMethod, setSelectedMethod] = useState('Cash on Delivery');
   const [showUpload, setShowUpload] = useState(false);
   const [uploadedRxName, setUploadedRxName] = useState('');
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
@@ -132,59 +130,6 @@ const Checkout: React.FC<CheckoutProps> = ({ cart, theme, onUpdateQuantity, onRe
       </html>
     `);
       win.document.close();
-    }
-  };
-
-  // Save order to localStorage and transition to success
-
-  // Cashfree payment handler (real backend integration)
-  const handleCashfreePay = async () => {
-    if (isBlocked) return;
-    setPaymentState('processing');
-    await loadCashfreeScript();
-    const orderId = uid();
-    const orderAmount = total;
-    const customerName = address.name || 'Demo User';
-    const customerPhone = address.phone || '9999999999';
-    const customerEmail = `${customerName.replace(/\s/g, '').toLowerCase()}@ourpharma.in`;
-    try {
-      // Call backend to get real payment session token
-      const res = await axios.post('http://localhost:5001/create-order', {
-        orderId,
-        orderAmount,
-        customerName,
-        customerPhone,
-        customerEmail
-      });
-      const orderToken = res.data.paymentSessionId;
-      const cashfree = window.Cashfree;
-      if (!cashfree) {
-        alert('Cashfree SDK failed to load.');
-        setPaymentState('idle');
-        return;
-      }
-      cashfree.init({
-        mode: 'sandbox',
-        paymentSessionId: orderToken,
-        redirectTarget: '_self',
-        onSuccess: function(data) {
-          setPaymentState('done');
-          setShowSuccess(true);
-          onClearCart();
-        },
-        onFailure: function(data) {
-          setPaymentState('idle');
-          alert('Payment failed.');
-        },
-        onPending: function(data) {
-          setPaymentState('idle');
-          alert('Payment pending.');
-        },
-      });
-      cashfree.open();
-    } catch (err) {
-      setPaymentState('idle');
-      alert('Failed to initiate payment. Please try again.');
     }
   };
 
@@ -483,8 +428,7 @@ const Checkout: React.FC<CheckoutProps> = ({ cart, theme, onUpdateQuantity, onRe
                 className={`rounded-2xl p-8 space-y-4 ${isDark ? 'border border-white/10 bg-white/5 backdrop-blur-lg' : 'border border-slate-200 bg-white shadow-sm'}`}
               >
                 <p className={`text-[10px] font-black uppercase tracking-widest mb-4 ${isDark ? 'text-[#A0AEC0]' : 'text-slate-500'}`}>Select Payment Method</p>
-                {/* Only show Cashfree for UPI/Card, keep COD as fallback */}
-                {['Instant UPI Transfer', 'Debit / Credit Card (Simulated)', 'Cash on Delivery'].map((method, i) => (
+                {['Cash on Delivery'].map((method, i) => (
                   <motion.label
                     key={method}
                     custom={i}
@@ -509,21 +453,8 @@ const Checkout: React.FC<CheckoutProps> = ({ cart, theme, onUpdateQuantity, onRe
                       {selectedMethod === method && <div className="h-2.5 w-2.5 rounded-full bg-[#00D084]" />}
                     </div>
                     <span className={`font-black text-sm ${isDark ? 'text-[#F7FAFC]' : 'text-slate-800'}`}>{method}</span>
-                    {method.includes('UPI') && <span className="ml-auto text-[10px] font-black text-[#00D084] uppercase tracking-widest">Recommended</span>}
                   </motion.label>
                 ))}
-
-                {/* Cashfree payment button for UPI/Card */}
-                {(selectedMethod === 'Instant UPI Transfer' || selectedMethod.includes('Card')) && (
-                  <button
-                    type="button"
-                    className="mt-6 w-full rounded-xl bg-[#00D084] py-3 font-black text-white shadow-lg transition hover:bg-emerald-700"
-                    disabled={paymentState === 'processing'}
-                    onClick={handleCashfreePay}
-                  >
-                    {paymentState === 'processing' ? 'Processing...' : 'Pay with Cashfree'}
-                  </button>
-                )}
               </motion.div>
             )}
           </AnimatePresence>
